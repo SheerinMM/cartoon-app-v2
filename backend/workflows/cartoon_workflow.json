@@ -1,0 +1,160 @@
+{
+  "_comment": "SD1.5 + ControlNet (lineart) + IP-Adapter (face) img2img workflow for cartoon-app-v2. Node IDs are a fixed contract with backend/app/comfy_client.py (see NODE_* constants there). Do not renumber nodes without updating that file. Requires custom node pack 'comfyui_controlnet_aux' for the lineart preprocessor (node 9), and custom node pack 'ComfyUI_IPAdapter_plus' (https://github.com/cubiq/ComfyUI_IPAdapter_plus) for nodes 16 and 18 -- node 15 (CLIPVisionLoader) is a core ComfyUI node, not from that pack.",
+  "4": {
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": { "title": "Load Checkpoint - NODE_CHECKPOINT" },
+    "inputs": {
+      "ckpt_name": "v1-5-pruned-emaonly.safetensors"
+    }
+  },
+  "5": {
+    "class_type": "LoadImage",
+    "_meta": { "title": "Load Frame - NODE_LOAD_IMAGE" },
+    "inputs": {
+      "image": "frame_placeholder.png"
+    }
+  },
+  "6": {
+    "class_type": "CLIPTextEncode",
+    "_meta": { "title": "Positive Prompt - NODE_POSITIVE_PROMPT" },
+    "inputs": {
+      "text": "cartoon style, flat colors, clean bold lineart, cel shaded, vibrant, anime-influenced illustration, high quality",
+      "clip": ["4", 1]
+    }
+  },
+  "7": {
+    "class_type": "CLIPTextEncode",
+    "_meta": { "title": "Negative Prompt - NODE_NEGATIVE_PROMPT" },
+    "inputs": {
+      "text": "photo, photorealistic, realistic skin texture, blurry, lowres, jpeg artifacts, watermark, text, deformed",
+      "clip": ["4", 1]
+    }
+  },
+  "8": {
+    "class_type": "VAEEncode",
+    "_meta": { "title": "VAE Encode Source Frame - NODE_VAE_ENCODE" },
+    "inputs": {
+      "pixels": ["5", 0],
+      "vae": ["4", 2]
+    }
+  },
+  "9": {
+    "class_type": "AIO_Preprocessor",
+    "_meta": {
+      "title": "Lineart Preprocessor - NODE_CONTROLNET_PREPROCESSOR",
+      "note": "If AIO_Preprocessor (comfyui_controlnet_aux) is unavailable, swap class_type for 'LineArtPreprocessor', keeping node id 9 and its single image input/output."
+    },
+    "inputs": {
+      "preprocessor": "LineArtPreprocessor",
+      "resolution": 512,
+      "image": ["5", 0]
+    }
+  },
+  "10": {
+    "class_type": "ControlNetLoader",
+    "_meta": { "title": "Load ControlNet Lineart Model - NODE_CONTROLNET_LOADER" },
+    "inputs": {
+      "control_net_name": "control_v11p_sd15_lineart.pth"
+    }
+  },
+  "11": {
+    "class_type": "ControlNetApplyAdvanced",
+    "_meta": {
+      "title": "Apply ControlNet - NODE_CONTROLNET_APPLY",
+      "note": "Outputs are a (positive, negative) tuple: output 0 feeds KSampler.positive, output 1 feeds KSampler.negative. This only conditions structure/edges -- it has no notion of face identity, which is why IP-Adapter (nodes 15/16/17/18) was added separately."
+    },
+    "inputs": {
+      "strength": 0.95,
+      "start_percent": 0.0,
+      "end_percent": 1.0,
+      "positive": ["6", 0],
+      "negative": ["7", 0],
+      "control_net": ["10", 0],
+      "image": ["9", 0]
+    }
+  },
+  "15": {
+    "class_type": "CLIPVisionLoader",
+    "_meta": {
+      "title": "Load CLIP Vision (IP-Adapter) - NODE_CLIP_VISION_LOADER",
+      "note": "Core ComfyUI node. Expects ComfyUI/models/clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors -- this is the h94/IP-Adapter image_encoder/model.safetensors file DOWNLOADED AND RENAMED to this exact filename (community convention for this node pack; the generic 'model.safetensors' name won't show up meaningfully in the file picker and collides with other models)."
+    },
+    "inputs": {
+      "clip_name": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"
+    }
+  },
+  "16": {
+    "class_type": "IPAdapterModelLoader",
+    "_meta": {
+      "title": "Load IP-Adapter Face Model - NODE_IPADAPTER_LOADER",
+      "note": "From ComfyUI_IPAdapter_plus. Expects ComfyUI/models/ipadapter/ip-adapter-plus-face_sd15.bin (create the ipadapter/ folder if it doesn't exist -- it is not one of ComfyUI's default model folders)."
+    },
+    "inputs": {
+      "ipadapter_file": "ip-adapter-plus-face_sd15.bin"
+    }
+  },
+  "17": {
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Load Reference Face - NODE_REFERENCE_IMAGE",
+      "note": "Distinct from node 5 (per-frame LoadImage). This loads ONE reference face image, uploaded to ComfyUI once per job by pipeline.py/comfy_client.py, not once per frame -- see make_default_stylize_fn in pipeline.py."
+    },
+    "inputs": {
+      "image": "reference_face_placeholder.png"
+    }
+  },
+  "18": {
+    "class_type": "IPAdapterAdvanced",
+    "_meta": {
+      "title": "Apply IP-Adapter Face Conditioning - NODE_IPADAPTER_APPLY",
+      "note": "Outputs a MODEL (patched with face-identity cross-attention), not conditioning -- this feeds KSampler.model directly, alongside (not instead of) ControlNet's conditioning into KSampler.positive/negative. weight is the main tuning knob for identity strength vs. style freedom; also exposed as IPADAPTER_WEIGHT env var (see config.py) so it can be tuned without editing this file."
+    },
+    "inputs": {
+      "weight": 0.4,
+      "weight_type": "linear",
+      "combine_embeds": "concat",
+      "start_at": 0.0,
+      "end_at": 1.0,
+      "embeds_scaling": "V only",
+      "model": ["4", 0],
+      "ipadapter": ["16", 0],
+      "image": ["17", 0],
+      "clip_vision": ["15", 0]
+    }
+  },
+  "3": {
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler (img2img) - NODE_KSAMPLER",
+      "note": "seed is intentionally a fixed literal (not randomized anywhere in backend code) so every frame samples from the same starting noise -- one axis of frame-to-frame identity drift removed. comfy_client.py._build_prompt only overrides this if an explicit seed= is passed in. 'model' now comes from node 18 (IPAdapterAdvanced's patched model) instead of node 4 directly -- this is how face conditioning actually reaches the sampler."
+    },
+    "inputs": {
+      "seed": 42,
+      "steps": 20,
+      "cfg": 7.0,
+      "sampler_name": "dpmpp_2m",
+      "scheduler": "karras",
+      "denoise": 0.6,
+      "model": ["18", 0],
+      "positive": ["11", 0],
+      "negative": ["11", 1],
+      "latent_image": ["8", 0]
+    }
+  },
+  "13": {
+    "class_type": "VAEDecode",
+    "_meta": { "title": "VAE Decode Result - NODE_VAE_DECODE" },
+    "inputs": {
+      "samples": ["3", 0],
+      "vae": ["4", 2]
+    }
+  },
+  "14": {
+    "class_type": "SaveImage",
+    "_meta": { "title": "Save Stylized Frame - NODE_SAVE_IMAGE" },
+    "inputs": {
+      "filename_prefix": "cartoonapp",
+      "images": ["13", 0]
+    }
+  }
+}

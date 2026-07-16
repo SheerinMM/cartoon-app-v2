@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-paper-soft text-ink font-body transition-colors duration-300;
+  }
+
+  .dark body {
+    @apply bg-ink text-paper;
+  }
+
+  /* Visible keyboard focus everywhere -- accessibility floor, not optional */
+  :focus-visible {
+    outline: 2px solid theme("colors.gold.DEFAULT");
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::selection {
+    background: theme("colors.gold.soft");
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .eyebrow {
+    @apply font-mono text-[11px] uppercase tracking-[0.14em] text-muted-light dark:text-muted;
+  }
+
+  .sprocket-border {
+    background-image: radial-gradient(
+      circle,
+      currentColor 1.5px,
+      transparent 1.5px
+    );
+    background-size: 14px 14px;
+    background-position: center;
+  }
+}

@@ -1,0 +1,12 @@
+# Backend dependencies for cartoon-app-v2.
+# NOTE: torch/torchvision/torchaudio are intentionally NOT listed here --
+# they belong to the separate ComfyUI virtual environment, must be
+# installed as matching CUDA-build versions (e.g. all 2.6.0+cu124), and
+# setup.ps1 handles them explicitly in that venv. Do not add them to this
+# file; this backend never imports torch directly, it only talks to
+# ComfyUI over HTTP.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+requests==2.32.3
+pydantic==2.10.4

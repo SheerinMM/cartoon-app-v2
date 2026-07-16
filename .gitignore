@@ -1,0 +1,40 @@
+# Python
+backend/venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/.pytest_cache/
+backend/data/
+*.pyc
+
+# ComfyUI (cloned by setup.ps1, not part of this repo)
+ComfyUI/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Env files (copied from .env.example by setup.ps1)
+backend/.env
+frontend/.env
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+npm-debug.log*
+
+# Misc caches
+.pytest_cache/
+**/__pycache__/
+*.egg-info/
+
+# Test assets (large binary sample videos, not source)
+test_assets/*
+!test_assets/.gitkeep
